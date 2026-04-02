@@ -290,13 +290,3 @@ except Exception as e:
     logger.error(f"Launch failed: {e}", exc_info=True)
     raise
 
-
-# import gradio as gr
-
-# def hello():
-#     return "Working ✅"
-
-# demo = gr.Interface(fn=hello, inputs=None, outputs="text")
-
-# if __name__ == "__main__":
-#     demo.launch()
