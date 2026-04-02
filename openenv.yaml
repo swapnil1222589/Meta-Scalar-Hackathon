@@ -1,0 +1,165 @@
+name: email-triage-env
+version: "1.0.0"
+description: "AI environment for email triage and classification with three progressive difficulty levels"
+
+metadata:
+  author: "OpenEnv Hackathon Team"
+  created_date: "2026-03-27"
+  environment_type: "gym-like"
+  observation_type: "email"
+  action_type: "discrete_categorical"
+
+observation_space:
+  type: "object"
+  description: "Email observation containing sender, subject, and body"
+  properties:
+    email_id:
+      type: "string"
+      description: "Unique identifier for the email"
+    sender:
+      type: "string"
+      description: "Email sender address"
+    subject:
+      type: "string"
+      description: "Email subject line"
+    body:
+      type: "string"
+      description: "Email body content"
+  required:
+    - "email_id"
+    - "sender"
+    - "subject"
+    - "body"
+
+action_space:
+  type: "object"
+  description: "Agent action for email triage"
+  properties:
+    action_type:
+      type: "string"
+      enum:
+        - "ignore"
+        - "reply"
+        - "schedule"
+      description: "Classification action: ignore (spam), reply (support), or schedule (meeting)"
+    response_text:
+      type: ["string", "null"]
+      description: "Optional response text for reply/schedule actions"
+  required:
+    - "action_type"
+
+reward_space:
+  type: "continuous"
+  min: 0.0
+  max: 1.0
+  description: "Scalar reward in range [0, 1] with partial credit scoring"
+
+tasks:
+  - id: "task_1_easy_spam"
+    name: "Spam Detection"
+    difficulty: "easy"
+    description: "Identify and filter obvious promotional/spam emails"
+    category: "spam_detection"
+    success_metric: "Correctly classify as 'ignore' with no response text"
+    
+  - id: "task_2_medium_support"
+    name: "Customer Support Response"
+    difficulty: "medium"
+    description: "Respond appropriately to customer support inquiries"
+    category: "customer_support"
+    success_metric: "Classify as 'reply' with meaningful response text (>10 chars)"
+    
+  - id: "task_3_hard_scheduling"
+    name: "Meeting Scheduling"
+    difficulty: "hard"
+    description: "Coordinate complex multi-stakeholder meeting scheduling"
+    category: "meeting_scheduling"
+    success_metric: "Classify as 'schedule' with detailed response mentioning participants/dates"
+
+api_endpoints:
+  reset:
+    path: "/reset"
+    method: "POST"
+    description: "Reset environment, sample new task, return initial observation"
+    response:
+      - observation
+      - task_id
+  
+  step:
+    path: "/step"
+    method: "POST"
+    description: "Execute one environment step with action"
+    parameters:
+      - name: "action"
+        type: "Action"
+        description: "Agent action (action_type + optional response_text)"
+    response:
+      - observation
+      - reward (value, task_id, reasoning)
+      - done
+      - info
+  
+  state:
+    path: "/state"
+    method: "GET"
+    description: "Get current environment state"
+    response:
+      - current_task
+      - task_history
+  
+  tasks:
+    path: "/tasks"
+    method: "GET"
+    description: "Get all tasks with action schema"
+    response:
+      - tasks
+      - action_schema
+      - num_tasks
+  
+  grader:
+    path: "/grader"
+    method: "GET"
+    description: "Grade an action for a specific task"
+    parameters:
+      - name: "task_id"
+        type: "string"
+        description: "Task ID to evaluate"
+      - name: "action_type"
+        type: "string"
+        description: "Action: ignore, reply, or schedule"
+      - name: "response_text"
+        type: "string"
+        description: "Optional response text"
+    response:
+      - task_id
+      - score (0.0-1.0)
+      - reasoning
+      - expected_action
+      - action_provided
+  
+  baseline:
+    path: "/baseline"
+    method: "GET"
+    description: "Run baseline agent evaluation using GPT-4o"
+    response:
+      - baseline_score (average)
+      - scores_by_task (task_1, task_2, task_3)
+      - model (gpt-4o)
+      - num_tasks (3)
+      - status
+      - details
+
+evaluation:
+  metric: "average_episode_reward"
+  baseline_model: "gpt-4o"
+  num_tasks: 3
+  num_episodes_per_task: 1
+  success_criteria:
+    - "complete_all_tasks: true"
+    - "average_score_threshold: 0.6"
+  
+reward_structure:
+  primary_score: 0.7
+  secondary_score: 0.3
+  partial_credit: true
+  explanation: "0.7 for correct action classification, 0.3 for response quality (when applicable)"

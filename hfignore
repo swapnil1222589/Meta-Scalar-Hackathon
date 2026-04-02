@@ -1,0 +1,25 @@
+# Hugging Face Spaces ignore file
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.DS_Store
+.git/
+.gitignore
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.env
+.env.local
+Dockerfile
+docker-compose.yml
+*.md
+LICENSE
