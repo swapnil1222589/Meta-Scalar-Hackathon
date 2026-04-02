@@ -4,6 +4,11 @@ import logging
 import json
 import os
 import sys
+from fastapi import FastAPI
+import uvicorn
+import threading
+
+api = FastAPI()
 
 # Force unbuffered output for HF Spaces
 os.environ['PYTHONUNBUFFERED'] = '1'
@@ -44,6 +49,36 @@ logger.info("Initializing environment...")
 env = EmailEnv()
 current_task_info = None
 logger.info("✓ Environment ready")
+
+from fastapi import FastAPI
+import uvicorn
+import threading
+
+api = FastAPI()
+
+@api.post("/reset")
+def reset_api():
+    obs = env.reset()
+    return {
+        "observation": obs,
+        "task_id": env.current_task["id"]
+    }
+
+@api.post("/step")
+def step_api(action: dict):
+    action_obj = Action(**action)
+    obs, reward, done, info = env.step(action_obj)
+
+    return {
+        "observation": obs,
+        "reward": {
+            "value": reward.value,
+            "task_id": reward.task_id,
+            "reasoning": reward.reasoning
+        },
+        "done": done,
+        "info": info
+    }
 
 # JSON serialization helper
 def _safe_json_dumps(obj: Any) -> str:
@@ -251,7 +286,7 @@ with demo:
         with gr.Tab("Grading"):
             grade_task_id = gr.Textbox(label="Task ID")
             grade_action_type = gr.Dropdown(
-                choices=["forward", "reply", "delete", "archive", "mark_read"],
+                choices=["ignore", "reply", "schedule"],
                 label="Action Type"
             )
             grade_response = gr.Textbox(label="Response Text (optional)", lines=3)
@@ -282,11 +317,10 @@ logger.info("="*60)
 logger.info("LAUNCHING GRADIO SERVER")
 logger.info("="*60)
 
-try:
-    demo.launch()
-except KeyboardInterrupt:
-    logger.info("Server shutdown")
-except Exception as e:
-    logger.error(f"Launch failed: {e}", exc_info=True)
-    raise
 
+def run_api():
+    uvicorn.run(api, host="0.0.0.0", port=8000)
+
+threading.Thread(target=run_api).start()
+
+demo.launch(server_name="0.0.0.0", server_port=7860)
